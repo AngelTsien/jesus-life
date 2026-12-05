@@ -5,7 +5,10 @@ function R(seed){let a=seed>>>0;return function(){a=(a+0x6D2B79F5)|0;let t=Math.
 let UID=0;const YB=980;
 /* —— 基础：svg 图层 / css 特效元素 —— */
 function L(d,y0,y1,inner,defs,cls,k){const h=y1-y0;return `<svg class="p lay ${cls||''}" data-d="${d}" ${k?`data-k="${k}"`:''} style="--y0:${y0};--h:${h}" viewBox="0 ${y0} 1600 ${h}" aria-hidden="true"><defs>${defs||''}</defs>${inner}</svg>`}
-function fx(cls,x,y,r,o){o=o||{};return `<i class="p fx ${cls}" data-d="${o.d||0}" ${o.k?`data-k="${o.k}"`:''} style="--x:${x};--y:${y};--r:${r};${o.w?`--w:${o.w};`:''}${o.h?`--h:${o.h};`:''}${o.a!=null?`--a:${o.a};`:''}${o.c?`--c:${o.c};`:''}${o.s||''}">${o.html||''}</i>`}
+const CV={glow:[128,128],torch:[64,64],fogband:[128,128],cloud:[256,128],beam:[64,256],shaft:[64,256],rays:[768,768]};
+function fx(cls,x,y,r,o){o=o||{};const c=cls.split(' ')[0],cv=CV[c];const attrs=`class="p fx ${cv?'cvx ':''}${cls}" data-d="${o.d||0}" ${o.k?`data-k="${o.k}"`:''} style="--x:${x};--y:${y};--r:${r};${o.w?`--w:${o.w};`:''}${o.h?`--h:${o.h};`:''}${o.a!=null?`--a:${o.a};`:''}${o.c?`--c:${o.c};`:''}${o.s||''}"`;
+ if(cv)return `<canvas ${attrs} data-cv="${c}" width="${cv[0]}" height="${cv[1]}" aria-hidden="true"></canvas>`;
+ return `<i ${attrs}>${o.html||''}</i>`}
 const fog=(x,y,w,h,a,d)=>fx('fogband',x,y,0,{w,h,a,d:d||.5});
 /* —— 山脊 —— */
 function ridge(o){const r=R(o.seed),ph=[r()*6.28,r()*6.28,r()*6.28],f=o.f||1;let d='M-20,1060';
@@ -248,7 +251,7 @@ S.resurrection=()=>{
  let flowers='';const rf=R(17);for(let i=0;i<24;i++){const x=rf()*1600,h=30+rf()*50;flowers+=`<path d="M${x},980 q4,${-h/2} 0,${-h}" stroke="var(--ink)" stroke-width="3" fill="none"/><circle cx="${x}" cy="${980-h}" r="5" fill="#fff"/>`}
  return [
  fx('glow',800,450,1000,{a:1,c:'#ffc95e',k:'sunglow'}),fx('rays',800,450,1600,{a:.8,k:'rays',s:'--t:200s'}),
- fx('glow',800,450,360,{a:.95,c:'#ffe9a0',k:'sunglow'}),fx('disc',800,450,112,{d:.02,c:'#fffef6',a:1,k:'sun',s:'box-shadow:0 0 calc(70*var(--u)) calc(26*var(--u)) rgba(255,236,170,.9)'}),
+ fx('glow',800,450,360,{a:.95,c:'#ffe9a0',k:'sunglow'}),fx('disc',800,450,112,{d:.02,c:'#fffef6',a:1,k:'sun'}),
  ridgeL(.15,{seed:101,y:700,amp:34,f:1.2,a:.22,fade:160}),ridgeL(.28,{seed:103,y:752,amp:30,f:1.7,a:.4,fade:140}),
  L(.42,380,YB,`<path d="${rock}" fill="var(--ink)" opacity=".95"/><path d="${ARCH(800,150,640,830)}" fill="url(#op)"/>`,`<radialGradient id="op" cx=".5" cy=".6" r=".7"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffd777"/></radialGradient>`),
  fx('glow',800,740,150,{d:.46,a:1,c:'#fff',k:'oglow'}),

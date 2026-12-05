@@ -14,17 +14,15 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #probe{position:fixed;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none}
 
 /* —— 固定背景层 —— */
-#bg{position:fixed;inset:0;z-index:0;background:linear-gradient(180deg,#efede8,#d6d3cd)}
-#fogs{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden;--fogc:255,255,255}
-#fogs i{position:absolute;left:-25%;width:150%;height:50%;will-change:transform;
-  background:radial-gradient(ellipse 38% 50% at 28% 58%,rgba(var(--fogc),.5),transparent 70%),radial-gradient(ellipse 34% 46% at 72% 42%,rgba(var(--fogc),.42),transparent 70%),radial-gradient(ellipse 26% 40% at 50% 70%,rgba(var(--fogc),.36),transparent 70%);
-  animation:fdrift 46s ease-in-out infinite alternate}
-#fogs i:nth-child(1){bottom:-8%}
-#fogs i:nth-child(2){bottom:22%;animation-duration:62s;animation-direction:alternate-reverse;opacity:.7}
-#fogs i:nth-child(3){bottom:48%;animation-duration:78s;opacity:.5}
+#bg{position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;display:block;background:#e4e1db}
+#fogs{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+#fogs canvas{position:absolute;left:-25%;width:150%;height:50%;will-change:transform;animation:fdrift 46s ease-in-out infinite alternate}
+#fogs canvas:nth-child(1){bottom:-8%}
+#fogs canvas:nth-child(2){bottom:22%;animation-duration:62s;animation-direction:alternate-reverse;opacity:.7}
+#fogs canvas:nth-child(3){bottom:48%;animation-duration:78s;opacity:.5}
 @keyframes fdrift{from{transform:translate3d(-7%,0,0)}to{transform:translate3d(7%,0,0)}}
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
-#vignette{position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(0,0,0,.2) 100%)}
+#vignette{position:fixed;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none;display:block}
 #intro{position:fixed;inset:0;z-index:100;background:#efede8;display:grid;place-items:center;transition:opacity 1.4s ease,visibility 0s 1.4s;color:#2a2b2f;text-align:center}
 #intro span{display:block;font-family:var(--serif);font-weight:300;font-size:clamp(2.4rem,8vw,5rem);letter-spacing:.5em;margin-right:-.5em;animation:iin 1.6s ease both}
 #intro em{display:block;margin-top:1.2rem;font:300 .72rem var(--latin);letter-spacing:.7em;margin-right:-.7em;opacity:.6;animation:iin 2s .3s ease both}
@@ -35,8 +33,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #main{position:relative;z-index:2}
 .stage{position:absolute;inset:0;pointer-events:none;z-index:0}
 .scene{--u:max(calc(100vw / 1600),calc(100svh / 900));--oy:calc(100svh - 900 * var(--u) + var(--ofs,0px));position:sticky;top:0;height:100svh;overflow:hidden;visibility:hidden;contain:layout paint}
+.scene{opacity:0;transition:opacity .9s ease}
 .scene.on{visibility:visible}
-.scene.on .p{will-change:transform}
+.scene.show{opacity:1}
+.scene:not(.on) *{animation-play-state:paused!important}
+.grp{position:absolute;inset:0;pointer-events:none}
+.scene.on .grp{will-change:transform}
+.cvx{background:none!important;-webkit-mask-image:none!important;mask-image:none!important;clip-path:none!important;border-radius:0!important}
 .lay{position:absolute;left:50%;margin-left:calc(-800 * var(--u));width:calc(1600 * var(--u));height:calc(var(--h) * var(--u));top:calc(var(--oy) + var(--y0) * var(--u));pointer-events:none;overflow:visible}
 .fx{position:absolute;left:calc(50% + (var(--x) - 800) * var(--u));top:calc(var(--oy) + var(--y) * var(--u));width:calc(var(--w,calc(var(--r) * 2)) * var(--u));height:calc(var(--h,calc(var(--r) * 2)) * var(--u));translate:-50% -50%;pointer-events:none;display:block}
 .fx>svg{width:100%;height:100%;display:block;overflow:visible}
@@ -89,27 +92,27 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 }
 
 /* —— 章节 —— */
-.chapter{position:relative;color:var(--fg);padding:8svh 0 24svh}
+.chapter{position:relative;color:var(--fg);padding:4svh 0 14svh}
 .chapter>*:not(.stage){position:relative;z-index:2}
-.ch-title{min-height:104svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12svh 1.2rem 8svh;padding-left:max(1.2rem,var(--sal));padding-right:max(1.2rem,var(--sar))}
+.ch-title{min-height:92svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10svh 1.2rem 6svh;padding-left:max(1.2rem,var(--sal));padding-right:max(1.2rem,var(--sar))}
 .ch-title::before{content:"";position:absolute;left:50%;top:50%;width:min(120vw,1100px);height:70svh;translate:-50% -50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--card) 62%,transparent),transparent);z-index:-1;pointer-events:none}
 .ch-title .no{margin:0 0 1.6rem;display:flex;flex-direction:column;gap:.6rem;align-items:center}
 .ch-title .no b{font:300 .95rem var(--serif);letter-spacing:.6em;margin-right:-.6em;opacity:.8}
 .ch-title .no span{font:300 .68rem var(--latin);letter-spacing:.55em;margin-right:-.55em;opacity:.55}
 .ch-title .no::after{content:"";width:1px;height:46px;background:currentColor;opacity:.35;margin-top:.4rem}
 .ch-title h2{margin:0;font-family:var(--serif);font-weight:300;font-size:clamp(2.7rem,9.6vw,8.4rem);letter-spacing:.2em;margin-right:-.2em;line-height:1.15;color:var(--fg)}
-.ch-title h2 .c{display:inline-block;will-change:transform,opacity}
+.ch-title h2 .c{display:inline-block}
 .ch-title .en{margin:1.6rem 0 0;font:300 clamp(.68rem,1.5vw,.9rem) var(--latin);letter-spacing:.7em;margin-right:-.7em;opacity:.7;text-transform:uppercase}
 .ch-title .meta{margin:2.4rem 0 0;display:flex;gap:1rem;align-items:center;flex-wrap:wrap;justify-content:center;font:300 clamp(.78rem,1.6vw,.95rem) var(--sans);letter-spacing:.28em;opacity:.8}
 .ch-title .meta i{width:30px;height:1px;background:currentColor;opacity:.5}
-.story{display:flex;flex-direction:column;gap:32svh;padding:6svh 0 30svh}
+.story{display:flex;flex-direction:column;gap:24svh;padding:4svh 0 18svh}
 .row{display:flex;padding:0 max(7vw,var(--sal)) 0 max(7vw,var(--sar))}
 .row:nth-child(odd){justify-content:flex-start}
 .row:nth-child(even){justify-content:flex-end}
 .card{margin:0;max-width:31rem;padding:1.5rem 1.7rem 1.55rem;font-size:clamp(1rem,1.5vw,1.14rem);line-height:2.05;letter-spacing:.07em;font-weight:400;
   background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid color-mix(in srgb,var(--fg) 15%,transparent);border-radius:3px;position:relative;text-align:justify}
 .card::before{content:attr(data-n);position:absolute;top:-.85em;left:1.4rem;padding:0 .6rem;background:var(--card);font:300 .72rem var(--latin);letter-spacing:.3em;opacity:.8}
-.verse{margin:0;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10svh max(1.3rem,var(--sal))}
+.verse{margin:0;min-height:86svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10svh max(1.3rem,var(--sal))}
 .verse::before{content:"";position:absolute;left:50%;top:50%;width:min(130vw,1200px);height:78svh;translate:-50% -50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--card) 88%,transparent),color-mix(in srgb,var(--card) 70%,transparent) 55%,transparent);z-index:-1;pointer-events:none}
 .verse .qm{font:300 5rem/1 var(--serif);opacity:.35;margin-bottom:-1.2rem}
 .verse .vt{margin:0;max-width:34em;font-family:var(--serif);font-weight:400;font-size:clamp(1.3rem,3.1vw,2.3rem);line-height:1.95;letter-spacing:.1em}
@@ -188,7 +191,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 @media (max-width:700px){
   .row,.row:nth-child(even),.row:nth-child(odd){justify-content:center;padding:0 max(1rem,var(--sal))}
   .card{max-width:none;padding:1.3rem 1.3rem 1.35rem;line-height:1.98}
-  .story{gap:30svh}
+  .story{gap:22svh}
   .ch-title h2{letter-spacing:.14em;margin-right:-.14em}
 }
 @media (prefers-reduced-motion:reduce){
@@ -198,3 +201,5 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .signs-wrap.static .signs{position:static;height:auto;overflow:visible}
 .signs-wrap.static .sign{position:relative;inset:auto;opacity:1;visibility:visible;min-height:100svh}
 .signs-wrap.static .sign-dots{display:none}
+
+#fogs canvas:nth-child(3){display:none}

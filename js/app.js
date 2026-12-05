@@ -1,7 +1,8 @@
 (function(){
 'use strict';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const coarse=matchMedia('(pointer:coarse)').matches;
+const coarse=matchMedia('(pointer:coarse)').matches||matchMedia('(hover:none)').matches;
+const SCRUB=.7;
 const C=window.CHAPTERS,S=window.SCENES,ART=window.ART;
 const HERO={top:'#efede8',bot:'#d6d3cd',fog:'#ece9e3',ink:'#34363b',fg:'#26272b',acc:'#c7a76a',card:'#f5f2ec'};
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
@@ -10,11 +11,12 @@ const lbl=c=>c.no==='序'?'序 章':c.no==='终'?'终 章':'第 '+c.no+' 章';
 const vars=p=>`--ink:${p.ink};--fg:${p.fg};--accent:${p.acc};--fog:${p.fog};--card:${p.card}`;
 const chars=el=>{const t=el.textContent;el.textContent='';el.setAttribute('aria-label',t);Array.from(t).forEach(ch=>{const s=document.createElement('span');s.className='c';s.setAttribute('aria-hidden','true');s.textContent=ch===' '?'\u00a0':ch;el.appendChild(s)});return $$('.c',el)};
 
+const segs=el=>{const t=el.textContent;el.textContent='';el.setAttribute('aria-label',t);(t.match(/[^，。；！？：、]+[，。；！？：、]?|[，。；！？：、]/g)||[t]).forEach(x=>{const s=document.createElement('span');s.className='c';s.setAttribute('aria-hidden','true');s.textContent=x;el.appendChild(s)});return $$('.c',el)};
 /* ---------- 构建 DOM ---------- */
 const secs=[];
 (function build(){
   const h=document.createElement('section');h.className='hero';h.id='hero';h.style.cssText=vars(HERO);
-  h.innerHTML=`<div class="stage"><div class="scene on" data-scene="hero"></div></div>
+  h.innerHTML=`<div class="stage"><div class="scene on show" data-scene="hero"></div></div>
   <div class="hero-pin"><h1 aria-label="耶稣生平"><span class="l" data-k="tl">耶稣</span><span class="r" data-k="tr">生平</span></h1>
   <p class="hero-sub" data-k="fade">The Life of Jesus of Nazareth</p><p class="hero-dates" data-k="fade">约主前 6–4 年　—　约公元 30–33 年</p>
   <div class="cue" data-k="fade"><span>SCROLL</span><i></i></div></div>`;
@@ -25,7 +27,7 @@ const secs=[];
     <header class="ch-title"><p class="no"><b>${lbl(c)}</b><span>${String(n).padStart(2,'0')} / ${C.length}</span></p><h2>${c.title}</h2><p class="en">${c.en}</p>
     <p class="meta"><span>${c.where}</span><i></i><span>${c.when}</span></p></header>`;
     if(c.special==='miracles'){
-      html+=`<div class="intro-card"><p class="card" data-n="序">${c.intro}</p></div><div class="signs-wrap" style="height:${c.signs.length*115}svh"><div class="signs">`+
+      html+=`<div class="intro-card"><p class="card" data-n="序">${c.intro}</p></div><div class="signs-wrap" style="height:${c.signs.length*92}svh"><div class="signs">`+
       c.signs.map((s,k)=>`<article class="sign"><div class="art" aria-hidden="true">${ART[s.art]}</div><div class="txt"><div class="cnt">${String(k+1).padStart(2,'0')} / ${String(c.signs.length).padStart(2,'0')}</div><h3>${s.name}</h3><p class="loc">${s.where} · ${s.ref0}</p><p class="t">${s.p}</p><blockquote>${s.verse.t}<cite>${s.verse.ref} · 和合本</cite></blockquote></div></article>`).join('')+
       `<div class="sign-dots">${c.signs.map(()=>'<i></i>').join('')}</div></div></div><div style="height:22svh"></div>`;
     }else{
@@ -62,11 +64,13 @@ function goTo(i){const el=secs[i];if(!el)return;const dist=Math.abs(i-cur);
 /* ---------- 平滑滚动 ---------- */
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ignoreMobileResize:true});
+gsap.config({force3D:true});
+gsap.ticker.lagSmoothing(0);
 let lenis=null;
-if(!reduce&&window.Lenis){
+if(!reduce&&!coarse&&window.Lenis){
   lenis=new Lenis({lerp:.09,wheelMultiplier:.95,smoothWheel:true,syncTouch:false});
   lenis.on('scroll',ScrollTrigger.update);
-  gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0);
+  gsap.ticker.add(t=>lenis.raf(t*1000));
   window.__lenis=lenis;
 }
 
@@ -98,30 +102,38 @@ const ANIM={
  ascension:(tl,q)=>{tl.fromTo(q(`${k('asc')},${k('aglow')}`),{y:0},{y:()=>-560*U(),duration:.5},.35).to(q(k('asc')),{opacity:0,duration:.1},.78).fromTo(q(k('cL')),{x:0},{x:()=>-320*U(),duration:.8},.15).fromTo(q(k('cR')),{x:0},{x:()=>320*U(),duration:.8},.15).fromTo(q(k('beam')),{opacity:0},{opacity:AV,duration:.3},.3)},
  epilogue:(tl,q)=>{tl.fromTo(q(k('walker')),{y:0,opacity:1},{y:()=>-50*U(),opacity:.45,duration:.7},.2)}
 };
-function parallax(sec,scene,start,end){
-  const els=$$('.p',scene).filter(e=>+e.dataset.d>0&&!SELFY.has(e.dataset.k));if(!els.length)return;
-  const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{trigger:sec,start,end,scrub:true,invalidateOnRefresh:true}});
-  els.forEach(e=>{const d=+e.dataset.d;tl.fromTo(e,{y:()=>d*70*U()},{y:()=>-d*70*U(),duration:1},0)});
+/* 把相邻、景深相近的图层合并成少量“视差组”：每个场景只动 3–6 个合成层 */
+function groupScene(scene){
+  const kids=Array.from(scene.children),bucket=d=>d<=0?-1:d<=.3?0:d<=.65?1:2;
+  let run=[],rb=null;const runs=[];
+  kids.forEach(el=>{const b=bucket(+el.dataset.d||0);if(b!==rb||b<0){run=[];rb=b;runs.push({b,els:run})}run.push(el)});
+  runs.forEach(r=>{if(r.b<0)return;const g=document.createElement('div');g.className='grp';
+    g.dataset.d=(r.els.reduce((m,e)=>m+(+e.dataset.d||0),0)/r.els.length).toFixed(2);r.els[0].before(g);r.els.forEach(e=>g.appendChild(e))});
 }
-function spinRays(sec,scene){const rs=$$('.rays',scene);if(!rs.length)return;gsap.fromTo(rs,{rotation:-25},{rotation:55,ease:'none',scrollTrigger:{trigger:sec,start:'top bottom',end:'bottom top',scrub:true}})}
+function parallax(sec,scene,start,end){
+  const gs=$$('.grp',scene);if(!gs.length)return;
+  const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{trigger:sec,start,end,scrub:SCRUB,invalidateOnRefresh:true}});
+  gs.forEach(g=>{const d=+g.dataset.d;tl.fromTo(g,{y:()=>d*70*U()},{y:()=>-d*70*U(),duration:1},0)});
+}
+function spinRays(sec,scene){const rs=$$('.rays',scene);if(!rs.length||coarse)return;gsap.fromTo(rs,{rotation:-25},{rotation:55,ease:'none',scrollTrigger:{trigger:sec,start:'top bottom',end:'bottom top',scrub:SCRUB}})}
+const sceneST=[];
 secs.forEach((sec,i)=>{
   const scene=$('.scene',sec);const key=scene.dataset.scene;
-  // 仅在视口附近时绘制场景
+  groupScene(scene);
+  // 仅在视口附近时绘制场景；淡入淡出交给合成器上的 CSS transition
   ScrollTrigger.create({trigger:sec,start:'top bottom+=70%',end:'bottom top-=70%',onToggle:s=>scene.classList.toggle('on',s.isActive)});
-  // 淡入 / 淡出
-  if(i>0){gsap.set(scene,{opacity:0});gsap.to(scene,{opacity:1,ease:'none',scrollTrigger:{trigger:sec,start:'top 85%',end:'top 30%',scrub:true}})}
-  if(i<N-1)gsap.fromTo(scene,{opacity:1},{opacity:0,ease:'none',immediateRender:false,scrollTrigger:{trigger:sec,start:'bottom 70%',end:'bottom 15%',scrub:true}});
+  sceneST.push([scene,ScrollTrigger.create({trigger:sec,start:i===0?'top bottom':'top 72%',end:i===N-1?'bottom top-=99999':'bottom 28%',onToggle:s=>scene.classList.toggle('show',s.isActive)})]);
   if(reduce)return;
   parallax(sec,scene,i===0?'top top':'top bottom','bottom top');spinRays(sec,scene);
   const fn=ANIM[key];
-  if(fn){const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{trigger:sec,start:'top bottom',end:'bottom top',scrub:true,invalidateOnRefresh:true}});fn(tl,s=>$$(s,scene))}
+  if(fn){const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{trigger:sec,start:'top bottom',end:'bottom top',scrub:SCRUB,invalidateOnRefresh:true}});fn(tl,s=>$$(s,scene))}
 });
 
 /* ---------- 封面动画 ---------- */
 (function hero(){
   if(reduce)return;const h=secs[0];
   const portrait=()=>matchMedia('(orientation:portrait),(max-width:700px)').matches;
-  const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{trigger:h,start:'top top',end:'bottom top',scrub:true,invalidateOnRefresh:true}});
+  const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{trigger:h,start:'top top',end:'bottom top',scrub:SCRUB,invalidateOnRefresh:true}});
   tl.to($('[data-k=tl]',h),{x:()=>portrait()?0:-innerWidth*.16,y:()=>portrait()?-innerHeight*.1:0,opacity:0,duration:.65},.04)
     .to($('[data-k=tr]',h),{x:()=>portrait()?0:innerWidth*.16,y:()=>portrait()?innerHeight*.08:0,opacity:0,duration:.65},.04)
     .to($$('[data-k=fade]',h),{opacity:0,duration:.25},0)
@@ -137,7 +149,7 @@ if(!reduce){
       .from($('.en',t),{opacity:0,y:14,duration:1,ease:'power2.out'},.55).from($('.meta',t),{opacity:0,y:14,duration:1,ease:'power2.out'},.75);
     $$('.card',sec).forEach(c=>gsap.from(c,{y:56,opacity:0,duration:1.15,ease:'power3.out',scrollTrigger:{trigger:c,start:'top 90%',toggleActions:'play none none reverse'}}));
     const vt=$('.vt',sec);
-    if(vt){const vc=chars(vt);gsap.fromTo(vc,{opacity:.14},{opacity:1,stagger:.1,duration:.4,ease:'none',scrollTrigger:{trigger:vt,start:'top 84%',end:'bottom 50%',scrub:true}});
+    if(vt){const vc=segs(vt);gsap.fromTo(vc,{opacity:.14},{opacity:1,stagger:.6,duration:1,ease:'none',scrollTrigger:{trigger:vt,start:'top 84%',end:'bottom 50%',scrub:SCRUB}});
       gsap.from($('cite',sec),{opacity:0,y:16,duration:1,scrollTrigger:{trigger:$('cite',sec),start:'top 92%',toggleActions:'play none none reverse'}})}
   });
   // 神迹分幕
@@ -163,15 +175,34 @@ const MP={dust:{n:.55,vx:6,vy:-5,size:3.2,a:.55,tw:.4},motes:{n:.8,vx:4,vy:-16,s
 const lerp=(a,b,t)=>a+(b-a)*t,sm=t=>t*t*(3-2*t),cl=t=>Math.max(0,Math.min(1,t));
 const mix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
 const css=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
-const bg=$('#bg'),fogs=$('#fogs'),prog=$('#progress i'),themeMeta=$('meta[name=theme-color]');
+const bg=$('#bg'),bgx=bg.getContext('2d'),fogCv=$$('#fogs canvas'),prog=$('#progress i'),themeMeta=$('meta[name=theme-color]');
 let tops=[],docH=1,lastKey='',curIdx=-1;
+function paintBg(top,bot){const g=bgx.createLinearGradient(0,0,0,128);g.addColorStop(0,css(top));g.addColorStop(1,css(bot));bgx.fillStyle=g;bgx.fillRect(0,0,2,128)}
+function paintFog(f){const rg=`${f[0]|0},${f[1]|0},${f[2]|0}`;fogCv.forEach(c=>{const x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);[[.28,.58,.38,.5,.5],[.72,.42,.34,.46,.42],[.5,.7,.26,.4,.36]].forEach(b=>{x.save();x.translate(b[0]*w,b[1]*h);x.scale(b[2]*w*1.4,b[3]*h*1.4);const g=x.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,`rgba(${rg},${b[4]})`);g.addColorStop(1,`rgba(${rg},0)`);x.fillStyle=g;x.fillRect(-1,-1,2,2);x.restore()})})}
+/* 场景里的光晕/光芒/云雾：一次性画进小尺寸 canvas，由 GPU 放大（比大面积 CSS 渐变层省内存和重绘） */
+const pcx=document.createElement('canvas');pcx.width=pcx.height=1;const pc=pcx.getContext('2d',{willReadFrequently:true});
+function toRGB(str){pc.clearRect(0,0,1,1);pc.fillStyle='#808080';pc.fillStyle=str;pc.fillRect(0,0,1,1);const d=pc.getImageData(0,0,1,1).data;return d[0]+','+d[1]+','+d[2]}
+function paintCv(el){
+  const cs=getComputedStyle(el),t=el.dataset.cv,x=el.getContext('2d'),w=el.width,h=el.height;
+  let raw=(t==='fogband'?cs.getPropertyValue('--fog'):cs.getPropertyValue('--c'))||cs.getPropertyValue('--accent');raw=raw.trim();if(!raw||raw.indexOf('var(')>=0)raw=cs.getPropertyValue('--accent').trim()||'#fff';
+  const c=toRGB(raw),rgba=a=>`rgba(${c},${a})`;x.clearRect(0,0,w,h);
+  const blob=(cx,cy,rx,ry,stop,col)=>{x.save();x.translate(cx,cy);x.scale(rx,ry);const g=x.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,col||rgba(1));g.addColorStop(stop,(col||rgba(1)).replace(/[\d.]+\)$/,'0)'));g.addColorStop(1,(col||rgba(1)).replace(/[\d.]+\)$/,'0)'));x.fillStyle=g;x.fillRect(-1,-1,2,2);x.restore()};
+  if(t==='glow'||t==='fogband'){blob(w/2,h/2,w/2,h/2,1)}
+  else if(t==='torch'){const g=x.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);g.addColorStop(0,'rgba(255,226,168,1)');g.addColorStop(.45,'rgba(255,138,42,1)');g.addColorStop(1,'rgba(255,138,42,0)');x.fillStyle=g;x.fillRect(0,0,w,h)}
+  else if(t==='cloud'){const W='rgba(255,255,255,1)';blob(w*.26,h*.62,w*.26,h*.38,.72,W);blob(w*.52,h*.44,w*.26,h*.44,.74,W);blob(w*.78,h*.64,w*.22,h*.36,.72,W)}
+  else if(t==='beam'||t==='shaft'){const i=t==='beam'?.41:.28,g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,rgba(1));g.addColorStop(t==='beam'?.92:.95,rgba(0));g.addColorStop(1,rgba(0));x.fillStyle=g;x.beginPath();x.moveTo(w*i,0);x.lineTo(w*(1-i),0);x.lineTo(w,h);x.lineTo(0,h);x.closePath();x.fill()}
+  else if(t==='rays'){const r=w/2;x.translate(r,r);x.fillStyle=rgba(1);const wedge=(a0,wd)=>{x.beginPath();x.moveTo(0,0);x.arc(0,0,r,a0*Math.PI/180,(a0+wd)*Math.PI/180);x.closePath();x.fill()};
+    for(let a=0;a<360;a+=6)wedge(a,.9);for(let a=2;a<360;a+=17)wedge(a,1.8);
+    x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='destination-in';const g=x.createRadialGradient(r,r,0,r,r,r);g.addColorStop(0,'#000');g.addColorStop(.06,'#000');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,w,w);x.globalCompositeOperation='source-over'}
+}
+function paintAll(){$$('canvas.cvx').forEach(paintCv);if(coarse){$('#vignette').style.display='none';return}(function(){const v=$('#vignette'),x=v.getContext('2d'),g=x.createRadialGradient(64,59,0,64,59,92);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.52,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.2)');x.fillStyle=g;x.fillRect(0,0,128,128)})()}
 function calc(){tops=secs.map(s=>s.getBoundingClientRect().top+scrollY);docH=document.documentElement.scrollHeight}
 ScrollTrigger.addEventListener('refresh',calc);
 // 粒子
 const cv=$('#fx'),ctx=cv.getContext('2d');let cw=0,ch=0,dpr=1;
-function sizeCv(force){const w=innerWidth,h=innerHeight;if(!force&&w===cw&&Math.abs(h-ch)<140)return;cw=w;ch=h;dpr=Math.min(devicePixelRatio||1,1.5);cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+function sizeCv(force){const w=innerWidth,h=innerHeight;if(!force&&w===cw&&Math.abs(h-ch)<140)return;cw=w;ch=h;dpr=coarse?.5:1;/* 粒子是柔光小点：低分辨率位图+GPU放大，填充量降到1/4 */cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
 sizeCv(true);addEventListener('resize',()=>sizeCv(false));
-const NP=(coarse||innerWidth<700)?70:130;const P=Array.from({length:NP},()=>({x:Math.random(),y:Math.random(),r1:Math.random(),r2:Math.random(),r3:Math.random(),r4:Math.random(),ph:Math.random()*6.28}));
+const NP=coarse?36:(innerWidth<700?60:120);const P=Array.from({length:NP},()=>({x:Math.random(),y:Math.random(),r1:Math.random(),r2:Math.random(),r3:Math.random(),r4:Math.random(),ph:Math.random()*6.28}));
 const sp=document.createElement('canvas');sp.width=sp.height=64;let spKey='';
 function mkSprite(c){const key=(c[0]>>3)+','+(c[1]>>3)+','+(c[2]>>3);if(key===spKey)return;spKey=key;const g=sp.getContext('2d'),rgbs=`${c[0]|0},${c[1]|0},${c[2]|0}`;g.clearRect(0,0,64,64);const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.16,`rgba(${rgbs},.95)`);gr.addColorStop(.5,`rgba(${rgbs},.26)`);gr.addColorStop(1,`rgba(${rgbs},0)`);g.fillStyle=gr;g.fillRect(0,0,64,64)}
 let state={a:0,b:0,t:0},mode=MP.dust,accC=PAL[0].acc,time=0,last=performance.now();
@@ -185,8 +216,7 @@ function updateState(){
   const key=a+'_'+b+'_'+Math.round(t*200);
   if(key!==lastKey){lastKey=key;
     const A=PAL[a],B=PAL[b],top=mix(A.top,B.top,t),bot=mix(A.bot,B.bot,t);
-    bg.style.background=`linear-gradient(180deg,${css(top)} 0%,${css(bot)} 100%)`;
-    const f=mix(A.fog,B.fog,t);fogs.style.setProperty('--fogc',`${f[0]|0},${f[1]|0},${f[2]|0}`);
+    paintBg(top,bot);paintFog(mix(A.fog,B.fog,t));
     ui.style.setProperty('--navfg',css(mix(A.fg,B.fg,t)));accC=mix(A.acc,B.acc,t);
     const ma=MP[MODES[a]],mb=MP[MODES[b]];mode={};for(const q in ma)mode[q]=lerp(ma[q],mb[q],t);
     if(themeMeta)themeMeta.setAttribute('content',css(top));
@@ -196,9 +226,16 @@ function updateState(){
     label.innerHTML=`<b>${String(ci).padStart(2,'0')}</b><span>${names[ci]}</span>`}
   prog.style.transform=`scaleX(${cl(y/Math.max(1,docH-vh)).toFixed(4)})`;
 }
+let lastDraw=0,lastSY=0;
 function draw(now){
-  const dt=reduce?0:Math.min(.05,(now-last)/1000);last=now;time+=dt;
-  updateState();mkSprite(accC);ctx.clearRect(0,0,cw,ch);
+  updateState();
+  if(document.hidden)return;
+  if(coarse&&now-lastDraw<30)return;
+  lastDraw=now;
+  const sy=window.scrollY,fast=Math.abs(sy-lastSY)>44;lastSY=sy;
+  if(coarse&&fast){last=now;return}            /* 触屏快速滑动时暂停粒子重绘，把帧预算让给滚动 */
+  const dt=reduce?0:Math.min(.07,(now-last)/1000);last=now;time+=dt;
+  mkSprite(accC);ctx.clearRect(0,0,cw,ch);
   const cnt=mode.n*NP;
   for(let i=0;i<NP;i++){
     const p=P[i];const vis=cl((cnt-i)/6);if(vis<=0)continue;
@@ -213,13 +250,12 @@ gsap.ticker.add((t)=>draw(performance.now()));
 
 /* ---------- 启动 ---------- */
 function start(){
-  calc();ScrollTrigger.refresh();calc();
+  measure();paintAll();calc();ScrollTrigger.refresh();calc();sceneST.forEach(([sc,st])=>sc.classList.toggle('show',st.isActive));
   const m=location.hash.match(/#ch-(\d+)/);if(m&&secs[+m[1]]){const el=secs[+m[1]];if(lenis)lenis.scrollTo(el,{immediate:true});else el.scrollIntoView()}
   setTimeout(()=>{$('#intro').classList.add('done');
     if(!reduce)gsap.from($$('.hero h1 span'),{opacity:0,y:30,duration:2,stagger:.25,ease:'power3.out',delay:.1});
   },reduce?100:900);
 }
-addEventListener('resize',()=>{clearTimeout(window.__rt);window.__rt=setTimeout(()=>{measure();ScrollTrigger.refresh()},250)});
 const ready=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();
 Promise.race([ready,new Promise(r=>setTimeout(r,1500))]).then(()=>{requestAnimationFrame(start)});
 window.addEventListener('load',()=>{ScrollTrigger.refresh()});

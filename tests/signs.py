@@ -8,7 +8,7 @@ async def main():
             await page.goto('http://localhost:8765/index.html',wait_until='load'); await page.wait_for_timeout(2500)
             for i in range(5):
                 y=await page.evaluate("i=>{const w=document.querySelector('.signs-wrap');const r=w.getBoundingClientRect();return r.top+scrollY+(r.height-innerHeight)*((i+.45)/5)}",i)
-                await page.evaluate("y=>window.__lenis.scrollTo(y,{immediate:true})",y); await page.wait_for_timeout(1000)
+                await page.evaluate("y=>(window.__lenis?window.__lenis.scrollTo(y,{immediate:true}):window.scrollTo(0,y))",y); await page.wait_for_timeout(1000)
                 await page.screenshot(path=f'/workspace/jesus-life/shots/webkit-{tag}-sign{i+1}.png')
             print(tag,errs or 'no errors'); await b.close()
 asyncio.run(main())
